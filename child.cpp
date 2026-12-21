@@ -1528,17 +1528,10 @@ void __fastcall TChildForm::DecodeToBitmap(BYTE *data, Bitmap256 *bmp)
 int TempOffset = 0;
 int TileOffset;
 int BitIndex;
-unsigned __int64 *ScanPtr;
+BYTE *ScanPtr;
 BYTE RowPixels[8];
 
 int rows = bmp->decinfo.rows;
-/*
-int endsize = (FilePtr+FileSize)-data;
-if (endsize < PageSize) {
-    rows = endsize / RowSize;
-}
-*/
-
 // Calc starting pos on bitmap
 int bmstart = ((bmp->decinfo.top * bmp->bmTileHeight) * bmp->bminfo.bmiHeader.biWidth)
                 + (bmp->decinfo.left * bmp->bmTileWidth);
@@ -1548,25 +1541,26 @@ for (int z=0; z<(bmp->bmTileHeight*rows); z+=bmp->bmTileHeight)
     {   // do a row of tiles
     for (int y=0; y<bmp->bmTileHeight; y++)
 	    {   // do one scanline
-	    ScanPtr = (unsigned __int64 *)&bptr[(z+y) * bmp->bminfo.bmiHeader.biWidth];
+	    ScanPtr = &bptr[(z+y) * bmp->bminfo.bmiHeader.biWidth];
 	    for (int x=0; x<bmp->decinfo.cols; x++)
 	        {   // do X tiles horizontally
+            unsigned __int64 pixels = 0;
             switch(bmp->decinfo.tlfmt)
                 {
                 case tf1BPP:
                 BitIndex = data[TempOffset + (x << 3) + y];
-                ScanPtr[x] = MainForm->BitPatterns[0][BitIndex];
+                pixels = MainForm->BitPatterns[0][BitIndex];
                 break;
 
                 case tfNES:
                 TileOffset = TempOffset + (x << 4) + y;
-                ScanPtr[x] = MainForm->BitPatterns[0][data[TileOffset]]
+                pixels = MainForm->BitPatterns[0][data[TileOffset]]
                             | MainForm->BitPatterns[1][data[TileOffset+8]];
                 break;
 
                 case tfGameBoy:
                 TileOffset = TempOffset + (x << 4) + (y << 1);
-                ScanPtr[x] = MainForm->BitPatterns[0][data[TileOffset]]
+                pixels = MainForm->BitPatterns[0][data[TileOffset]]
                             | MainForm->BitPatterns[1][data[TileOffset+1]];
                 break;
 
@@ -1580,7 +1574,7 @@ for (int z=0; z<(bmp->bmTileHeight*rows); z+=bmp->bmTileHeight)
                 RowPixels[5] = (BYTE)((data[TileOffset] & 0x0C) >> 2);
                 RowPixels[6] = (BYTE)((data[TileOffset] & 0x30) >> 4);
                 RowPixels[7] = (BYTE)(data[TileOffset] >> 6);
-                ScanPtr[x] = *(unsigned __int64 *)&RowPixels;
+                memcpy(&pixels, RowPixels, sizeof pixels);
                 break;
 
                 case tfNGPC:
@@ -1593,19 +1587,19 @@ for (int z=0; z<(bmp->bmTileHeight*rows); z+=bmp->bmTileHeight)
                 RowPixels[1] = (BYTE)((data[TileOffset] & 0x30) >> 4);
                 RowPixels[2] = (BYTE)((data[TileOffset] & 0x0C) >> 2);
                 RowPixels[3] = (BYTE)(data[TileOffset] & 0x03);
-                ScanPtr[x] = *(unsigned __int64 *)&RowPixels;
+                memcpy(&pixels, RowPixels, sizeof pixels);
                 break;
 
                 case tfSNES3BPP:
                 TileOffset = TempOffset + (x * 24) + (y << 1);
-                ScanPtr[x] = MainForm->BitPatterns[0][data[TileOffset]]
+                pixels = MainForm->BitPatterns[0][data[TileOffset]]
                             | MainForm->BitPatterns[1][data[TileOffset+1]]
                             | MainForm->BitPatterns[2][data[TileOffset+16-y]];
                 break;
 
                 case tfSNES:
                 TileOffset = TempOffset + (x << 5) + (y << 1);
-                ScanPtr[x] = MainForm->BitPatterns[0][data[TileOffset]]
+                pixels = MainForm->BitPatterns[0][data[TileOffset]]
                             | MainForm->BitPatterns[1][data[TileOffset+1]]
                             | MainForm->BitPatterns[2][data[TileOffset+16]]
                             | MainForm->BitPatterns[3][data[TileOffset+17]];
@@ -1613,7 +1607,7 @@ for (int z=0; z<(bmp->bmTileHeight*rows); z+=bmp->bmTileHeight)
 
                 case tfSMS:
                 TileOffset = TempOffset + (x << 5) + (y << 2);
-                ScanPtr[x] = MainForm->BitPatterns[0][data[TileOffset]]
+                pixels = MainForm->BitPatterns[0][data[TileOffset]]
                             | MainForm->BitPatterns[1][data[TileOffset+1]]
                             | MainForm->BitPatterns[2][data[TileOffset+2]]
                             | MainForm->BitPatterns[3][data[TileOffset+3]];
@@ -1629,7 +1623,7 @@ for (int z=0; z<(bmp->bmTileHeight*rows); z+=bmp->bmTileHeight)
                 RowPixels[5] = (BYTE)(data[TileOffset++] & 0x0F);
                 RowPixels[6] = (BYTE)(data[TileOffset] >> 4);
                 RowPixels[7] = (BYTE)(data[TileOffset] & 0x0F);
-                ScanPtr[x] = *(unsigned __int64 *)&RowPixels;
+                memcpy(&pixels, RowPixels, sizeof pixels);
                 break;
 
                 case tfGBA:
@@ -1642,12 +1636,12 @@ for (int z=0; z<(bmp->bmTileHeight*rows); z+=bmp->bmTileHeight)
                 RowPixels[5] = (BYTE)(data[TileOffset++] >> 4);
                 RowPixels[6] = (BYTE)(data[TileOffset] & 0x0F);
                 RowPixels[7] = (BYTE)(data[TileOffset] >> 4);
-                ScanPtr[x] = *(unsigned __int64 *)&RowPixels;
+                memcpy(&pixels, RowPixels, sizeof pixels);
                 break;
 
                 case tfSNES8BPP:
                 TileOffset = TempOffset + (x << 6) + (y << 1);
-                ScanPtr[x] = MainForm->BitPatterns[0][data[TileOffset]]
+                pixels = MainForm->BitPatterns[0][data[TileOffset]]
                             | MainForm->BitPatterns[1][data[TileOffset+1]]
                             | MainForm->BitPatterns[2][data[TileOffset+16]]
                             | MainForm->BitPatterns[3][data[TileOffset+17]]
@@ -1658,18 +1652,18 @@ for (int z=0; z<(bmp->bmTileHeight*rows); z+=bmp->bmTileHeight)
                 break;
 
                 case tfRAW8:
-                BYTE *PixPtr = &data[TempOffset + (x << 3) + (y << 7)];
-                ScanPtr[x] = *(unsigned __int64 *)PixPtr;
+                {
+                int stride = (bmp->decinfo.cols + bmp->decinfo.tlskip) * 8;
+                memcpy(&pixels, &data[TempOffset + x * 8 + y * stride], sizeof pixels);
+                break;
                 }
+                }
+            memcpy(&ScanPtr[x * 8], &pixels, sizeof pixels);
             }
         }
     TempOffset += (bmp->decinfo.cols + bmp->decinfo.tlskip) * bmp->decinfo.tlsize;
     }
 
-//
-if (rows != bmp->decinfo.rows) {
-}
-//
 }
 //---------------------------------------------------------------------------
 // Reverse of DecodeToBitmap ;-)
@@ -1765,6 +1759,27 @@ for (int y=0; y<bmp->encinfo.rows; y++)
                 data[TempOffset+17+i] = GetBP(&TilePtr[j], 3);
                 }
             break;
+
+            case tfSNES8BPP:
+            for (int row=0; row<8; row++)
+                {
+                j = row * bmp->bminfo.bmiHeader.biWidth;
+                for (int plane=0; plane<8; plane++)
+                    {
+                    int offset = (plane >> 1) * 16 + row * 2 + (plane & 1);
+                    data[TempOffset+offset] = GetBP(&TilePtr[j], plane);
+                    }
+                }
+            break;
+
+            case tfRAW8:
+            {
+            int stride = (bmp->encinfo.cols + bmp->encinfo.tlskip) * 8;
+            for (int row=0; row<8; row++)
+                memcpy(&data[(y * 8 + row) * stride + x * 8],
+                       &TilePtr[row * bmp->bminfo.bmiHeader.biWidth], 8);
+            break;
+            }
 
             case tfSMS:
             for (int i=0; i<8; i++)
